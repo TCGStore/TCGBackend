@@ -89,6 +89,7 @@ services:
       USERS_GRPC_TARGET: users-service:50054
       NOTIFICATIONS_GRPC_TARGET: notifications-service:50055
       MCP_URL: http://mcp-server:4100
+      CORS_ORIGINS: http://localhost:3000,http://localhost:${FRONTEND_PORT:-3000}
     ports: ["4000:4000"]
     depends_on:
       - mcp-server
@@ -98,6 +99,16 @@ services:
       - users-service
       - notifications-service
 
+  frontend: # la tienda: http://localhost:3000 (o FRONTEND_PORT)
+    build:
+      context: ../TCGFrontend
+      args:
+        # La usa el navegador, no la red de Docker: por eso es localhost y no bff:4000.
+        NEXT_PUBLIC_GRAPHQL_URL: http://localhost:4000/graphql
+    ports: ["${FRONTEND_PORT:-3000}:3000"]
+    depends_on:
+      - bff
+    
   mcp-server: # tools del agente: http://localhost:4100/mcp
     build:
       context: . # needs proto/ at runtime
