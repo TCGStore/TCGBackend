@@ -34,8 +34,9 @@ configMapGenerator:
       - NOTIFICATIONS_GRPC_TARGET=notifications-service:50055
       - MCP_URL=http://mcp-server:4100
       - CORS_ORIGINS=http://localhost:3000
-      - ANTHROPIC_MODEL=claude-opus-5-5
-      - ANTHROPIC_EFFORT=low
+      - GEMINI_MODEL=gemini-3.5-flash-lite
+      # minimal, low, medium o high; vacío: el que trae el modelo
+      - GEMINI_THINKING=
 
 # Claves y contraseñas. k8s/secrets.env no se sube al repo: cópialo desde secrets.env.example
 # (o desde el .env de docker-compose, que tiene el mismo formato).

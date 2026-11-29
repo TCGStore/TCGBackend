@@ -10,7 +10,7 @@ export interface ToolContext {
   actions: PendingActions;
 }
 
-/** Written once: both the MCP server and the agent's Tool Runner use it. */
+/** Written once: both the MCP server and the agent (agent.ts) use it. */
 export interface Tool<Input extends z.ZodObject = z.ZodObject> {
   name: string;
   description: string;

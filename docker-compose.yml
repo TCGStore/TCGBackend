@@ -118,9 +118,9 @@ services:
       dockerfile: mcp-server/Dockerfile
     environment:
       JWT_SECRET: ${JWT_SECRET}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
-      ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-low}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_THINKING: ${GEMINI_THINKING:-}
       CATALOG_GRPC_TARGET: catalog-service:50051
       ORDERS_GRPC_TARGET: orders-service:50052
       INVENTORY_GRPC_TARGET: inventory-service:50053

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { Content } from "@google/genai";
 
 import type { Identity } from "./auth.js";
 
@@ -9,8 +9,8 @@ const TTL_MS = 60 * 60 * 1000;
 export interface Conversation {
   id: string;
   userId: string;
-  /** Everything sent to and received from Claude, including tool calls; the next turn resends it. */
-  messages: BetaMessageParam[];
+  /** Everything sent to and received from Gemini, including tool calls; the next turn resends it. */
+  messages: Content[];
   /** True while a message is being answered: a second one at the same time would mix up the history. */
   busy: boolean;
   expiresAt: number;
@@ -40,7 +40,7 @@ export class Conversations {
     return conversation;
   }
 
-  save(conversation: Conversation, messages: BetaMessageParam[]): void {
+  save(conversation: Conversation, messages: Content[]): void {
     conversation.messages = messages;
     conversation.expiresAt = this.now() + TTL_MS;
   }

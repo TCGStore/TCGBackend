@@ -56,9 +56,9 @@ beforeAll(async () => {
     jwtSecret: SECRET,
     protoDir: PROTO_DIR,
     grpcDeadlineMs: 2000,
-    anthropicApiKey: undefined,
-    anthropicModel: "claude-opus-5-5",
-    anthropicEffort: "low",
+    geminiApiKey: undefined,
+    geminiModel: "gemini-3.5-flash-lite",
+    geminiThinking: undefined,
     targets: Object.fromEntries(
       ["catalog", "orders", "inventory", "users", "notifications"].map((name) => [name, services.target]),
     ) as any,

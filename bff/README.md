@@ -114,7 +114,7 @@ mutation {
 ```
 
 Una respuesta puede tardar varios segundos (el agente consulta los servicios entre medio),
-así que conviene mostrar un "escribiendo...". Errores: `SERVICE_UNAVAILABLE` si Claude no
+así que conviene mostrar un "escribiendo...". Errores: `SERVICE_UNAVAILABLE` si Gemini no
 responde o falta la API key, `FAILED_PRECONDITION` si se manda otro mensaje a la misma
 conversación antes de recibir la respuesta anterior.
 
