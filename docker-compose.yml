@@ -34,6 +34,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
     ports: ["50053:50053"]
+    # The service exits when its RabbitMQ consumer dies; this brings it back with a new connection.
+    # Without it, every order stays PENDING until someone restarts inventory by hand.
+    restart: on-failure
     depends_on:
       redis:
         condition: service_started
