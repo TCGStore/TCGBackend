@@ -1,5 +1,5 @@
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-export type Effort = (typeof EFFORTS)[number];
+const THINKING = ["minimal", "low", "medium", "high"] as const;
+export type Thinking = (typeof THINKING)[number];
 
 export interface Config {
   port: number;
@@ -7,10 +7,10 @@ export interface Config {
   protoDir: string;
   grpcDeadlineMs: number;
   /** Without it /chat answers 503; the MCP tools still work. */
-  anthropicApiKey: string | undefined;
-  anthropicModel: string;
-  /** Lower is faster and terser; raise it if deck building answers get worse. */
-  anthropicEffort: Effort;
+  geminiApiKey: string | undefined;
+  geminiModel: string;
+  /** Lower is faster; raise it if deck building answers get worse. Unset: the model's default. */
+  geminiThinking: Thinking | undefined;
   targets: {
     catalog: string;
     orders: string;
@@ -26,9 +26,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     jwtSecret: required(env, "JWT_SECRET", "the same value users-service uses"),
     protoDir: env.PROTO_DIR ?? "../proto",
     grpcDeadlineMs: Number(env.GRPC_DEADLINE_MS ?? 5000),
-    anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
-    anthropicModel: env.ANTHROPIC_MODEL || "claude-opus-5-5",
-    anthropicEffort: effort(env.ANTHROPIC_EFFORT),
+    geminiApiKey: env.GEMINI_API_KEY || undefined,
+    // Flash-Lite: the Gemini model with the most requests per day on the free tier.
+    geminiModel: env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    geminiThinking: thinking(env.GEMINI_THINKING),
     targets: {
       catalog: env.CATALOG_GRPC_TARGET ?? "localhost:50051",
       orders: env.ORDERS_GRPC_TARGET ?? "localhost:50052",
@@ -47,12 +48,12 @@ function required(env: NodeJS.ProcessEnv, key: string, example: string): string 
   return value;
 }
 
-function effort(value: string | undefined): Effort {
+function thinking(value: string | undefined): Thinking | undefined {
   if (!value) {
-    return "low";
+    return undefined;
   }
-  if (!(EFFORTS as readonly string[]).includes(value)) {
-    throw new Error(`ANTHROPIC_EFFORT must be one of ${EFFORTS.join(", ")}`);
+  if (!(THINKING as readonly string[]).includes(value)) {
+    throw new Error(`GEMINI_THINKING must be one of ${THINKING.join(", ")}`);
   }
-  return value as Effort;
+  return value as Thinking;
 }

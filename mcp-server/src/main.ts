@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 
 import { PendingActions } from "./actions.js";
 import { Agent } from "./agent.js";
@@ -9,11 +9,17 @@ import { createGrpcClients } from "./grpc.js";
 
 const config = loadConfig();
 const grpc = createGrpcClients(config);
-const agent = config.anthropicApiKey
-  ? new Agent(new Anthropic({ apiKey: config.anthropicApiKey }), config.anthropicModel, config.anthropicEffort)
+const agent = config.geminiApiKey
+  ? new Agent(
+      // A couple of retries for momentary errors; more would only burn the 90 s turn and,
+      // on the free tier, the daily quota.
+      new GoogleGenAI({ apiKey: config.geminiApiKey, httpOptions: { retryOptions: { attempts: 3 } } }),
+      config.geminiModel,
+      config.geminiThinking,
+    )
   : null;
 if (!agent) {
-  console.warn("ANTHROPIC_API_KEY is not set: /chat will answer 503");
+  console.warn("GEMINI_API_KEY is not set: /chat will answer 503");
 }
 
 const app = createApp({

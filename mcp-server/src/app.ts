@@ -15,7 +15,7 @@ interface Deps {
   jwtSecret: string;
   grpc: GrpcClients;
   actions: PendingActions;
-  /** Null without ANTHROPIC_API_KEY. */
+  /** Null without GEMINI_API_KEY. */
   agent: Agent | null;
   conversations: Conversations;
 }
@@ -57,7 +57,7 @@ export function createApp({ jwtSecret, grpc, actions, agent, conversations }: De
 
   app.post("/chat", authenticate, async (req, res) => {
     if (!agent) {
-      res.status(503).json({ error: "the assistant is not configured (ANTHROPIC_API_KEY)" });
+      res.status(503).json({ error: "the assistant is not configured (GEMINI_API_KEY)" });
       return;
     }
     const body = chatBody.safeParse(req.body);

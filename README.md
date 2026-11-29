@@ -1,7 +1,7 @@
 # Pokémon TCG Store
 
 Tienda online de productos Pokémon enfocada en el juego de cartas (TCG):
-cartas individuales y producto sellado, con un agente de IA (Claude) que
+cartas individuales y producto sellado, con un agente de IA (Gemini) que
 atiende a los clientes por chat.
 
 ## Arquitectura
@@ -10,7 +10,7 @@ atiende a los clientes por chat.
 Frontend (Next.js + Apollo Client)
    │ GraphQL
    ▼
-BFF (NestJS + GraphQL) ──REST──► MCP server + agente (TypeScript) ──► Claude API
+BFF (NestJS + GraphQL) ──REST──► MCP server + agente (TypeScript) ──► Gemini API
    │ gRPC                              │ gRPC (tools)
    ├──► catalog-service       (Go + MongoDB)
    ├──► orders-service        (Java Spring Boot + PostgreSQL)

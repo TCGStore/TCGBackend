@@ -1,4 +1,4 @@
-# MCP server + agente (TypeScript), REST en 4100. Lo llama el BFF; llama a la API de Claude y a
+# MCP server + agente (TypeScript), REST en 4100. Lo llama el BFF; llama a la API de Gemini y a
 # los microservicios por gRPC. Una sola réplica: las conversaciones y las acciones por confirmar
 # viven en memoria, así que con dos réplicas un "Confirmar" podría llegar a la que no la tiene.
 apiVersion: v1
@@ -40,8 +40,8 @@ spec:
           env:
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: tcg-secrets, key: JWT_SECRET } }
-            - name: ANTHROPIC_API_KEY
-              valueFrom: { secretKeyRef: { name: tcg-secrets, key: ANTHROPIC_API_KEY, optional: true } }
+            - name: GEMINI_API_KEY
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: GEMINI_API_KEY, optional: true } }
           readinessProbe:
             httpGet: { path: /health, port: 4100 }
             periodSeconds: 10

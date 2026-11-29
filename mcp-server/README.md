@@ -5,11 +5,11 @@ como un **servidor MCP** estándar. Cada tool llama por gRPC a los microservicio
 Puerto **4100**.
 
 > **¿Qué es MCP?** *Model Context Protocol* es un estándar para conectar herramientas a una
-> IA, como un "enchufe universal": cualquier cliente MCP (Claude Code, Claude Desktop, o
+> IA, como un "enchufe universal": cualquier cliente MCP (Gemini CLI, Claude Code, o
 > nuestro propio agente) puede ver la lista de tools, sus parámetros, y llamarlas.
 
 Además corre el **agente de IA** (`POST /chat`): recibe el mensaje del cliente, conversa
-con Claude y ejecuta las tools que Claude le pide.
+con Gemini y ejecuta las tools que Gemini le pide.
 
 ## Tools
 
@@ -40,7 +40,7 @@ del catálogo (otra condición, idioma o gradeada, ej. un Charizard PSA 10) copi
 las dos tools de creación aceptan precio y stock inicial en la misma acción: un solo botón.
 
 Antes de mostrar el botón, las tools de catálogo llaman a la RPC con `validate_only`, así que un
-producto duplicado o una carta importada fallan al tiro y Claude se lo explica al admin.
+producto duplicado o una carta importada fallan al tiro y Gemini se lo explica al admin.
 
 Diferencias con los servicios, pensadas para la IA:
 
@@ -54,26 +54,26 @@ Diferencias con los servicios, pensadas para la IA:
 
 ## Agente (`POST /chat`)
 
-> **¿Cómo funciona un agente?** Claude no puede llamar a nuestros servicios por sí mismo.
+> **¿Cómo funciona un agente?** Gemini no puede llamar a nuestros servicios por sí mismo.
 > Le mandamos el mensaje junto con la lista de tools (nombre, descripción y parámetros) y
-> Claude responde con texto o con un pedido del tipo *"ejecuta `search_products` con
+> Gemini responde con texto o con un pedido del tipo *"ejecuta `search_products` con
 > `energy_type: Water`"*. Nosotros la ejecutamos, le devolvemos el resultado y repetimos
 > hasta que responda solo con texto. Ese ciclo es el **loop del agente**.
 
-El loop lo maneja el **Tool Runner** del SDK de Anthropic (`@anthropic-ai/sdk`), en
-`src/agent.ts`. Ejemplo de un mensaje:
+El loop está en `src/agent.ts` (clase `Agent`) y usa el SDK oficial de Google
+(`@google/genai`) con *function calling*. Ejemplo de un mensaje:
 
 ```
 Cliente: "cartas de tipo agua bajo 30 dólares"
-  → Claude pide search_products { energy_type: "Water", max_price_usd: 30 }
+  → Gemini pide search_products { energy_type: "Water", max_price_usd: 30 }
   → el agente llama a catalog-service e inventory-service por gRPC y le pasa el resultado
-  → Claude responde: "Tengo Blastoise ex (151, Near Mint) a $8.99, quedan 2..."
+  → Gemini responde: "Tengo Blastoise ex (151, Near Mint) a $8.99, quedan 2..."
 ```
 
-- **Mismas tools que el MCP.** Cada tool de `src/tools/` se pasa al Tool Runner con el
-  mismo schema, y las tools de admin solo aparecen si el JWT es de admin.
+- **Mismas tools que el MCP.** Cada tool de `src/tools/` se pasa a Gemini como
+  *function declaration* con el mismo schema, y las tools de admin solo aparecen si el JWT es de admin.
 - **Un agente distinto por rol.** El rol sale del JWT y decide dos cosas: qué tools ve
-  Claude (`toolsFor`) y qué prompt de sistema recibe (`systemPromptFor` en `src/agent.ts`).
+  Gemini (`toolsFor`) y qué prompt de sistema recibe (`systemPromptFor` en `src/agent.ts`).
   - **Cliente:** asistente de compras. Busca cartas, arma mazos, maneja el carrito (agregar,
     cambiar cantidades, vaciar) y compra. El stock solo cambia con las compras o con una
     corrección del staff, así que si pide cambiar stock, precios o datos, le dice que eso lo
@@ -85,24 +85,29 @@ Cliente: "cartas de tipo agua bajo 30 dólares"
 - **Rápido y directo.** El prompt le pide actuar sin pedir permiso para lo que el usuario ya
   pidió (el botón "Confirmar" ya protege compras y cambios), elegir la opción obvia cuando
   una búsqueda trae varias, hacer llamadas en paralelo y responder en una a tres frases.
-  - El prompt solo cambia cómo se comporta Claude. La seguridad no depende de él: un
+  - El prompt solo cambia cómo se comporta Gemini. La seguridad no depende de él: un
     cliente no puede llamar a `set_stock` aunque convenza al modelo, porque la tool no existe
     para su rol.
-- **Compras y cambios con botón.** Si Claude llama a `checkout` o a una tool de admin que
+- **Compras y cambios con botón.** Si Gemini llama a `checkout` o a una tool de admin que
   escribe, la respuesta trae la acción pendiente en `actions`, y el frontend muestra el botón
   "Confirmar".
 - **Conversaciones en memoria.** Cada conversación guarda el historial completo (mensajes y
-  llamadas a tools), que se reenvía a Claude en cada mensaje. Vence tras 1 hora sin uso, solo
+  llamadas a tools), que se reenvía a Gemini en cada mensaje. Vence tras 1 hora sin uso, solo
   la puede continuar el usuario que la empezó y se pierde si el pod se reinicia.
-- **Límites.** Hasta 10 llamadas a Claude por mensaje y 90 segundos en total.
-- **Modelo.** `claude-opus-5-5` por defecto. Se cambia con `ANTHROPIC_MODEL` (ej.
-  `claude-haiku-5-5`, mucho más barato para probar).
-- **Effort.** `low` por defecto (`ANTHROPIC_EFFORT`): menos razonamiento, menos llamadas y
-  respuestas más cortas, o sea un chat más rápido. Si los mazos salen peor, probar `medium`.
-- **Costo.** El prompt de sistema, las tools y el historial se guardan en la caché de
-  prompts de Claude, así que cada mensaje paga barato lo que ya se había enviado.
-- **Rechazos.** Si Claude rechaza una petición por políticas de seguridad, la API la
-  reintenta sola con un modelo alternativo (`fallbacks: "default"`).
+- **Límites.** Hasta 10 llamadas a Gemini por mensaje y 90 segundos en total.
+- **Modelo.** `gemini-3.5-flash-lite` por defecto, porque es el que da más consultas al día
+  en el nivel gratuito. Se cambia con `GEMINI_MODEL` (ej. `gemini-3.8-flash`, más capaz
+  pero con muchas menos consultas gratis). Los modelos y sus límites cambian seguido: revisar
+  <https://ai.google.dev/gemini-api/docs/models> y el panel de AI Studio.
+- **Razonamiento.** `GEMINI_THINKING` (`minimal`, `low`, `medium` o `high`) fija cuánto
+  piensa antes de responder; vacío usa el valor del modelo. Más bajo es más rápido.
+- **Costo.** Gratis con una API key de <https://aistudio.google.com/apikey>, dentro de los
+  límites del nivel gratuito. Ojo: cada mensaje puede usar varias consultas (una por vuelta
+  del loop), así que el límite diario se consume más rápido que la cantidad de mensajes.
+- **Límite alcanzado o key inválida.** El chat responde `503` ("no disponible") y el detalle
+  queda en el log del mcp-server, para no mostrarle al cliente un error técnico.
+- **Rechazos.** Si Gemini bloquea una respuesta por sus filtros de seguridad, el agente
+  responde un mensaje genérico ofreciendo ayuda con la tienda.
 
 Pedido y respuesta:
 
@@ -123,7 +128,7 @@ curl -X POST http://localhost:4100/chat -H "Authorization: Bearer <token>" \
 
 Para seguir la conversación, el siguiente mensaje lleva `"conversationId"`. Errores: `400`
 si el mensaje está vacío o pasa los 2000 caracteres, `409` si la conversación todavía está
-respondiendo el mensaje anterior, y `503` si falta `ANTHROPIC_API_KEY` o Claude no responde.
+respondiendo el mensaje anterior, y `503` si falta `GEMINI_API_KEY` o Gemini no responde.
 
 ## Seguridad: las tres reglas de la propuesta
 
@@ -175,11 +180,11 @@ src/
     admin.ts       stock, precios, edición y creación de productos (solo admin)
     format.ts      centavos → dólares, enums, vista de producto/carrito/pedido
 test/              vitest: un cliente MCP real contra un servidor gRPC falso, y el agente
-                   contra una API de Claude falsa con respuestas escritas a mano
+                   contra una API de Gemini falsa con respuestas escritas a mano
 ```
 
 Cada tool se define una sola vez en `src/tools/`, y la usan tanto el servidor MCP como el
-agente (`runTool` valida la entrada con zod y convierte los errores en texto para Claude).
+agente (`runTool` valida la entrada con zod y convierte los errores en texto para Gemini).
 
 ## Correr en local
 
@@ -187,27 +192,35 @@ Requisitos: Node.js 22 o superior, y los microservicios corriendo.
 
 ```bash
 make install
-make run    # toma JWT_SECRET y ANTHROPIC_API_KEY de ../.env
+make run    # toma JWT_SECRET y GEMINI_API_KEY de ../.env
 make test   # no necesita Docker ni API key
 ```
 
 O con Docker desde la raíz: `docker compose up -d --build mcp-server`.
 
-### Probarlo con Claude Code
+### Probarlo con un cliente MCP (Gemini CLI, Claude Code…)
 
-Como es un servidor MCP estándar, se puede conectar a Claude Code y usar la tienda
-conversando, sin el agente ni la API key (útil para la presentación).
+Como es un servidor MCP estándar, se puede conectar a cualquier cliente MCP y usar la tienda
+conversando, sin pasar por el agente de `/chat` (útil para la presentación). Gemini CLI es
+gratis con una cuenta de Google.
 
 1. Saca un token: `mutation { login(email: "...", password: "...") { token } }` en
    <http://localhost:4000/graphql>.
-2. Agrega el servidor:
+2. Agrega el servidor (HTTP, con el token en el header `Authorization`):
 
    ```bash
+   # Gemini CLI
+   gemini mcp add --transport http tcg-store http://localhost:4100/mcp \
+     --header "Authorization: Bearer <token>"
+   # Claude Code
    claude mcp add --transport http tcg-store http://localhost:4100/mcp \
      --header "Authorization: Bearer <token>"
    ```
 
-3. En Claude Code: *"busca cartas de tipo agua bajo 30 dólares y agrega la más barata al
+   Si tu versión del cliente usa otras opciones, revisa su ayuda (`gemini mcp add --help`):
+   lo importante es la URL `http://localhost:4100/mcp` y el header.
+
+3. En el cliente: *"busca cartas de tipo agua bajo 30 dólares y agrega la más barata al
    carrito"*.
 4. Para confirmar una compra (mientras no exista el botón del frontend), en GraphiQL del BFF
    con el mismo token: `mutation { confirmAction(actionId: "<actionId>") { order { id status } } }`.
@@ -224,9 +237,9 @@ El token dura 24 horas; con un token de admin aparecen también las tools de adm
 | Variable | Default | Para qué |
 |---|---|---|
 | `JWT_SECRET` | (obligatoria) | La misma de users-service y el BFF |
-| `ANTHROPIC_API_KEY` | (vacía) | Para el agente. Sin ella `/chat` responde `503` |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Modelo de Claude del agente |
-| `ANTHROPIC_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` o `max`: más alto razona más y tarda más |
+| `GEMINI_API_KEY` | (vacía) | Para el agente. Sin ella `/chat` responde `503` |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Modelo de Gemini del agente |
+| `GEMINI_THINKING` | (vacía: la del modelo) | `minimal`, `low`, `medium` o `high`: más alto razona más y tarda más |
 | `PORT` | `4100` | |
 | `PROTO_DIR` | `../proto` | |
 | `GRPC_DEADLINE_MS` | `5000` | Tiempo máximo de cada llamada gRPC |
@@ -235,7 +248,7 @@ El token dura 24 horas; con un token de admin aparecen también las tools de adm
 ## Dependencias
 
 Usa la **v2** del SDK de MCP (`@modelcontextprotocol/server`), la línea estable actual, y
-el SDK oficial de Anthropic (`@anthropic-ai/sdk`) para el agente.
+el SDK oficial de Google (`@google/genai`) para el agente.
 `package.json` fija con `overrides` `@hono/node-server` (dependencia interna del adaptador
 de Node) en una versión que corrige una vulnerabilidad; se puede quitar al actualizar
 `@modelcontextprotocol/node`.
