@@ -1,0 +1,63 @@
+# inventory-service (Python + Redis), gRPC en 50053. Reserva stock con los eventos de RabbitMQ.
+# Si su consumidor de RabbitMQ muere, el proceso termina y Kubernetes reinicia el pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-service
+  labels: { app: inventory-service }
+spec:
+  selector: { app: inventory-service }
+  ports:
+    - name: grpc
+      port: 50053
+      appProtocol: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-service
+  labels: { app: inventory-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: inventory-service }
+  template:
+    metadata:
+      labels: { app: inventory-service }
+    spec:
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z redis 6379; do echo waiting for redis; sleep 2; done
+              until nc -z rabbitmq 5672; do echo waiting for rabbitmq; sleep 2; done
+      containers:
+        - name: inventory-service
+          image: tcg-store/inventory-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50053
+          env:
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: RABBITMQ_PASSWORD } }
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672/
+          readinessProbe:
+            grpc: { port: 50053 }
+            periodSeconds: 10
+          livenessProbe:
+            grpc: { port: 50053 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false

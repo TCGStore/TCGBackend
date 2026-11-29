@@ -1,0 +1,23 @@
+# Stock inicial de algunos productos. Solo carga los que todavía no tienen stock.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: inventory-seed
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-redis
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z redis 6379; do echo waiting for redis; sleep 2; done"]
+      containers:
+        - name: seed
+          image: tcg-store/inventory-service:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "inventory.seed"]
+          env:
+            - name: REDIS_URL
+              value: redis://redis:6379/0

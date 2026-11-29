@@ -1,0 +1,29 @@
+# Producto sellado (sin precio). Es idempotente: no toca los productos que ya existen.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalog-seed
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-mongodb
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z mongodb 27017; do echo waiting for mongodb; sleep 2; done"]
+      containers:
+        - name: seed
+          image: tcg-store/catalog-service:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/app/seed"]
+          env:
+            - name: MONGO_USER
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: MONGO_USER } }
+            - name: MONGO_PASSWORD
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: MONGO_PASSWORD } }
+            - name: MONGO_URI
+              value: mongodb://$(MONGO_USER):$(MONGO_PASSWORD)@mongodb:27017
+            - name: MONGO_DB
+              value: catalog

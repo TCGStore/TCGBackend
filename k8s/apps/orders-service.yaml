@@ -1,0 +1,72 @@
+# orders-service (Java Spring Boot + PostgreSQL), gRPC en 50052. Publica order.* en RabbitMQ.
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-service
+  labels: { app: orders-service }
+spec:
+  selector: { app: orders-service }
+  ports:
+    - name: grpc
+      port: 50052
+      appProtocol: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-service
+  labels: { app: orders-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: orders-service }
+  template:
+    metadata:
+      labels: { app: orders-service }
+    spec:
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done
+              until nc -z rabbitmq 5672; do echo waiting for rabbitmq; sleep 2; done
+      containers:
+        - name: orders-service
+          image: tcg-store/orders-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50052
+          env:
+            - name: POSTGRES_URL
+              value: jdbc:postgresql://postgres:5432/orders
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: POSTGRES_PASSWORD } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: RABBITMQ_PASSWORD } }
+            - name: RABBITMQ_URL
+              value: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - name: CATALOG_GRPC_TARGET
+              valueFrom: { configMapKeyRef: { name: tcg-config, key: CATALOG_GRPC_TARGET } }
+          # Spring Boot tarda en arrancar: hasta 2,5 min antes de que actúe la liveness.
+          startupProbe:
+            grpc: { port: 50052 }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            grpc: { port: 50052 }
+            periodSeconds: 10
+          livenessProbe:
+            grpc: { port: 50052 }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false

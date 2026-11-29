@@ -17,3 +17,6 @@ npm-debug.log*
 
 # Contexto local de Claude Code (no se sube)
 CLAUDE.md
+
+# Secretos de Kubernetes (copia de k8s/secrets.env.example)
+k8s/secrets.env
