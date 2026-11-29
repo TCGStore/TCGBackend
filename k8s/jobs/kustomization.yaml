@@ -1,0 +1,11 @@
+# Carga de datos, una vez que el proyecto está arriba: kubectl apply -k k8s/jobs/
+# Para volver a correrlos: kubectl delete -k k8s/jobs/ && kubectl apply -k k8s/jobs/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: tcg-store
+
+resources:
+  - catalog-seed.yaml
+  - catalog-import.yaml
+  - inventory-seed.yaml

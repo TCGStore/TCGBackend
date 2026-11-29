@@ -1,0 +1,53 @@
+# Mailpit: correo de prueba para notifications-service. SMTP en 1025 (interno) y la web en
+# http://localhost:8025 (Service LoadBalancer, igual que en docker-compose).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels: { app: mailpit }
+spec:
+  selector: { app: mailpit }
+  ports:
+    - name: smtp
+      port: 1025
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit-web
+  labels: { app: mailpit }
+spec:
+  type: LoadBalancer
+  selector: { app: mailpit }
+  ports:
+    - name: http
+      port: 8025
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels: { app: mailpit }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: mailpit }
+  template:
+    metadata:
+      labels: { app: mailpit }
+    spec:
+      containers:
+        - name: mailpit
+          image: axllent/mailpit
+          ports:
+            - containerPort: 1025
+            - containerPort: 8025
+          readinessProbe:
+            httpGet: { path: /readyz, port: 8025 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /livez, port: 8025 }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }

@@ -1,0 +1,56 @@
+# MCP server + agente (TypeScript), REST en 4100. Lo llama el BFF; llama a la API de Claude y a
+# los microservicios por gRPC. Una sola réplica: las conversaciones y las acciones por confirmar
+# viven en memoria, así que con dos réplicas un "Confirmar" podría llegar a la que no la tiene.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server
+  labels: { app: mcp-server }
+spec:
+  selector: { app: mcp-server }
+  ports:
+    - name: http
+      port: 4100
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server
+  labels: { app: mcp-server }
+spec:
+  replicas: 1
+  # Recreate: nunca hay dos pods a la vez, ni durante un despliegue.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: mcp-server }
+  template:
+    metadata:
+      labels: { app: mcp-server }
+    spec:
+      containers:
+        - name: mcp-server
+          image: tcg-store/mcp-server:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4100
+          envFrom:
+            - configMapRef:
+                name: tcg-config
+          env:
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: JWT_SECRET } }
+            - name: ANTHROPIC_API_KEY
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: ANTHROPIC_API_KEY, optional: true } }
+          readinessProbe:
+            httpGet: { path: /health, port: 4100 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 4100 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false

@@ -1,0 +1,61 @@
+# users-service (C# .NET + PostgreSQL), gRPC en 50054. Crea la base "users" y el admin al arrancar.
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-service
+  labels: { app: users-service }
+spec:
+  selector: { app: users-service }
+  ports:
+    - name: grpc
+      port: 50054
+      appProtocol: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users-service
+  labels: { app: users-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: users-service }
+  template:
+    metadata:
+      labels: { app: users-service }
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done"]
+      containers:
+        - name: users-service
+          image: tcg-store/users-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50054
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: POSTGRES_PASSWORD } }
+            - name: POSTGRES_CONNECTION
+              value: Host=postgres;Database=users;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: JWT_SECRET } }
+            - name: ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: ADMIN_EMAIL } }
+            - name: ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: ADMIN_PASSWORD } }
+          readinessProbe:
+            grpc: { port: 50054 }
+            periodSeconds: 10
+          livenessProbe:
+            grpc: { port: 50054 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false

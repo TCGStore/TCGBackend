@@ -1,0 +1,52 @@
+# BFF / API Gateway (NestJS + GraphQL): http://localhost:4000/graphql
+# No guarda estado (verifica el JWT y llama a los servicios), así que escala horizontalmente.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff
+  labels: { app: bff }
+spec:
+  # LoadBalancer: Docker Desktop lo publica en localhost:4000 (en minikube: minikube tunnel).
+  type: LoadBalancer
+  selector: { app: bff }
+  ports:
+    - name: http
+      port: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+  labels: { app: bff }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: bff }
+  template:
+    metadata:
+      labels: { app: bff }
+    spec:
+      containers:
+        - name: bff
+          image: tcg-store/bff:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - configMapRef:
+                name: tcg-config
+          env:
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: tcg-secrets, key: JWT_SECRET } }
+          readinessProbe:
+            httpGet: { path: /health, port: 4000 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 4000 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false

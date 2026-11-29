@@ -1,0 +1,50 @@
+# Todo el proyecto en Kubernetes: kubectl apply -k k8s/   (ver k8s/README.md)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: tcg-store
+
+resources:
+  - namespace.yaml
+  # Infraestructura (lo mismo que en docker-compose.yml)
+  - infra/mongodb.yaml
+  - infra/postgres.yaml
+  - infra/redis.yaml
+  - infra/rabbitmq.yaml
+  - infra/mailpit.yaml
+  # Microservicios (gRPC)
+  - apps/catalog-service.yaml
+  - apps/users-service.yaml
+  - apps/orders-service.yaml
+  - apps/inventory-service.yaml
+  - apps/notifications-service.yaml
+  # BFF, agente y tienda
+  - apps/mcp-server.yaml
+  - apps/bff.yaml
+  - apps/frontend.yaml
+
+# Direcciones internas: cada Service de Kubernetes se llama igual que en docker-compose.
+configMapGenerator:
+  - name: tcg-config
+    literals:
+      - CATALOG_GRPC_TARGET=catalog-service:50051
+      - ORDERS_GRPC_TARGET=orders-service:50052
+      - INVENTORY_GRPC_TARGET=inventory-service:50053
+      - USERS_GRPC_TARGET=users-service:50054
+      - NOTIFICATIONS_GRPC_TARGET=notifications-service:50055
+      - MCP_URL=http://mcp-server:4100
+      - CORS_ORIGINS=http://localhost:3000
+      - ANTHROPIC_MODEL=claude-opus-5-5
+      - ANTHROPIC_EFFORT=low
+
+# Claves y contraseñas. k8s/secrets.env no se sube al repo: cópialo desde secrets.env.example
+# (o desde el .env de docker-compose, que tiene el mismo formato).
+secretGenerator:
+  - name: tcg-secrets
+    envs:
+      - secrets.env
+
+# Nombres fijos (sin sufijo hash) para que los Jobs de k8s/jobs/ encuentren el ConfigMap y el
+# Secret. Si cambias secrets.env, reinicia los pods: kubectl -n tcg-store rollout restart deploy
+generatorOptions:
+  disableNameSuffixHash: true

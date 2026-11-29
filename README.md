@@ -72,6 +72,9 @@ docker compose run --rm --entrypoint /app/import catalog-service
 docker compose run --rm inventory-service python -m inventory.seed
 ```
 
+Para levantarlo en Kubernetes (Docker Desktop, kind o minikube) en vez de docker compose,
+ver [`k8s/README.md`](k8s/README.md).
+
 El producto sellado nace sin precio y los clientes no lo ven hasta que un admin le pone
 uno (`setProductPrice` en el BFF o pidiéndoselo al agente). Detalle en `TCGCatalogService/README.md`.
 
